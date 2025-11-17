@@ -371,4 +371,4 @@ Desenvolvido como parte do desafio técnico da Altaa.ai.
 
 **LinkedIn**: [Seu LinkedIn]
 **GitHub**: [Seu GitHub]
-**Email**: [Seu Email]
+**Email**: [Seu Email]# Orion-Platform
