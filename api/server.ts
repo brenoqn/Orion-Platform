@@ -18,7 +18,7 @@ import { ResponseUtils } from './utils/response';
 import { InviteService } from './services/inviteService';
 
 const app = express();
-const PORT = process.env.PORT || 3002; // Porta alternativa para evitar conflitos
+const PORT = process.env.PORT || 3001;
 
 if (!JWT_CONFIG.ACCESS_SECRET || !JWT_CONFIG.REFRESH_SECRET) {
   throw new Error('JWT secrets not configured');

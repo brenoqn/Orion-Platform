@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
+import { v4 as uuidv4 } from 'uuid';
 import { JWTPayload, AuthTokens } from '../types';
 import { JWT_CONFIG } from '../config';
 
@@ -41,7 +42,7 @@ export class AuthUtils {
   }
 
   static generateInviteToken(): string {
-    return require('uuid').v4();
+    return uuidv4();
   }
 
   static isValidEmail(email: string): boolean {

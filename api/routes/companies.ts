@@ -10,8 +10,8 @@ const companyRouter = Router();
 companyRouter.use(AuthMiddleware.authenticate);
 
 companyRouter.post('/', 
-  ValidationMiddleware.validateCompanyCreation,
   CompanyController.uploadLogo,
+  ValidationMiddleware.validateCompanyCreation,
   CompanyController.createCompany
 );
 

@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import { AuthController } from '../controllers/authController';
+import { AuthMiddleware } from '../middleware/auth';
+import { InviteController } from '../controllers/inviteController';
 import { ValidationMiddleware } from '../middleware/validation';
 import { rateLimit } from 'express-rate-limit';
 import { AUTH_RATE_LIMIT } from '../config';
@@ -18,6 +20,7 @@ authRouter.post('/signup', authLimiter, ValidationMiddleware.validateSignup, Aut
 authRouter.post('/login', authLimiter, ValidationMiddleware.validateLogin, AuthController.login);
 authRouter.post('/logout', AuthController.logout);
 authRouter.post('/refresh', AuthController.refresh);
-authRouter.get('/me', AuthController.me);
+authRouter.get('/me', AuthMiddleware.authenticate, AuthController.me);
+authRouter.post('/accept-invite', InviteController.acceptInviteBody);
 
 export default authRouter;

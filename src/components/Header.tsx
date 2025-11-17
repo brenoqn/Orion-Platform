@@ -24,7 +24,7 @@ export function Header() {
         <div className="flex justify-between items-center h-16">
           <div className="flex items-center">
             <Link to="/dashboard" className="text-xl font-bold text-gray-900">
-              Altaa.ai Platform
+              Orion Platform
             </Link>
             {user?.activeCompany && (
               <div className="ml-6 flex items-center space-x-2">
