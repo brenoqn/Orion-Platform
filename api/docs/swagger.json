@@ -1,0 +1,108 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Orion Platform API",
+    "version": "1.0.0"
+  },
+  "servers": [
+    { "url": "http://localhost:3001/api" }
+  ],
+  "paths": {
+    "/auth/signup": {
+      "post": {
+        "summary": "Cria um novo usuário",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": { "type": "string" },
+                  "password": { "type": "string" },
+                  "name": { "type": "string" }
+                },
+                "required": ["email", "password", "name"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Usuário criado" }
+        }
+      }
+    },
+    "/company": {
+      "post": {
+        "summary": "Cria uma nova empresa",
+        "responses": { "201": { "description": "Empresa criada" }, "401": { "description": "Não autenticado" } }
+      }
+    },
+    "/companies": {
+      "get": {
+        "summary": "Lista empresas do usuário",
+        "parameters": [
+          { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1 } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 10 } }
+        ],
+        "responses": { "200": { "description": "Lista paginada" }, "401": { "description": "Não autenticado" } }
+      }
+    },
+    "/company/{id}/invite": {
+      "post": {
+        "summary": "Cria um convite",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": { "type": "string" },
+                  "role": { "type": "string", "enum": ["OWNER", "ADMIN", "MEMBER"] }
+                },
+                "required": ["email"]
+              }
+            }
+          }
+        },
+        "responses": { "201": { "description": "Convite criado" }, "403": { "description": "Sem permissão" } }
+      }
+    },
+    "/company/{id}/select": {
+      "post": {
+        "summary": "Define empresa ativa",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "Empresa ativa definida" }, "403": { "description": "Não é membro" } }
+      }
+    },
+    "/auth/accept-invite": {
+      "post": {
+        "summary": "Aceita convite via token",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": { "type": "string" },
+                  "email": { "type": "string" },
+                  "password": { "type": "string" },
+                  "name": { "type": "string" }
+                },
+                "required": ["token"]
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Convite aceito" }, "400": { "description": "Token inválido/expirado" } }
+      }
+    }
+  }
+}
