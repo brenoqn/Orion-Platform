@@ -10,17 +10,20 @@ describe('InviteService', () => {
     vi.restoreAllMocks()
   })
 
-  it('revoga convites pendentes duplicados e cria novo', async () => {
+  it('retorna convite pendente existente como duplicado', async () => {
     vi.spyOn(MembershipRepository, 'getUserRole').mockResolvedValue(Role.OWNER)
     vi.spyOn(UserRepository, 'findByEmail').mockResolvedValue(null as any)
-    vi.spyOn(InviteRepository, 'findByEmailAndCompany').mockResolvedValue({ id: 'i1' } as any)
+    vi.spyOn(InviteRepository, 'findAnyByEmailAndCompany').mockResolvedValue({ id: 'i1', status: InviteStatus.PENDING, senderId: 'u1', role: Role.MEMBER } as any)
     const revoke = vi.spyOn(InviteRepository, 'revokePendingInvites').mockResolvedValue(undefined as any)
     const create = vi.spyOn(InviteRepository, 'create').mockResolvedValue({ id: 'i2' } as any)
+    const update = vi.spyOn(InviteRepository, 'updateInviteByEmailCompany').mockResolvedValue({ id: 'i3' } as any)
 
     const res = await InviteService.createInvite('c1', 'u1', 'e@example.com', Role.MEMBER)
-    expect(revoke).toHaveBeenCalledWith('e@example.com', 'c1')
-    expect(create).toHaveBeenCalled()
-    expect(res.id).toBe('i2')
+    expect(res.alreadySent).toBe(true)
+    expect(res.invite.id).toBe('i1')
+    expect(revoke).not.toHaveBeenCalled()
+    expect(create).not.toHaveBeenCalled()
+    expect(update).not.toHaveBeenCalled()
   })
 
   it('expira convite vencido e lança erro', async () => {
@@ -43,5 +46,31 @@ describe('InviteService', () => {
     const user = await InviteService.acceptInvite('token123')
     expect(user.id).toBe('u1')
     expect(update).toHaveBeenCalledWith('i1', InviteStatus.ACCEPTED)
+  })
+
+  it('atualiza convite PENDING quando role é diferente', async () => {
+    vi.spyOn(MembershipRepository, 'getUserRole').mockResolvedValue(Role.ADMIN)
+    vi.spyOn(UserRepository, 'findByEmail').mockResolvedValue(null as any)
+    vi.spyOn(InviteRepository, 'findAnyByEmailAndCompany').mockResolvedValue({ id: 'i1', status: InviteStatus.PENDING, senderId: 'u2', role: Role.MEMBER } as any)
+    const update = vi.spyOn(InviteRepository, 'updateInviteByEmailCompany').mockResolvedValue({ id: 'i-upd' } as any)
+
+    const res = await InviteService.createInvite('c1', 'u2', 'e@example.com', Role.ADMIN)
+    expect(res.wasUpdated).toBe(true)
+    expect(res.alreadySent).toBe(false)
+    expect(res.invite.id).toBe('i-upd')
+    expect(update).toHaveBeenCalled()
+  })
+
+  it('atualiza convite PENDING quando sender é diferente', async () => {
+    vi.spyOn(MembershipRepository, 'getUserRole').mockResolvedValue(Role.OWNER)
+    vi.spyOn(UserRepository, 'findByEmail').mockResolvedValue(null as any)
+    vi.spyOn(InviteRepository, 'findAnyByEmailAndCompany').mockResolvedValue({ id: 'i1', status: InviteStatus.PENDING, senderId: 'uA', role: Role.MEMBER } as any)
+    const update = vi.spyOn(InviteRepository, 'updateInviteByEmailCompany').mockResolvedValue({ id: 'i-upd2' } as any)
+
+    const res = await InviteService.createInvite('c1', 'uB', 'e@example.com', Role.MEMBER)
+    expect(res.wasUpdated).toBe(true)
+    expect(res.alreadySent).toBe(false)
+    expect(res.invite.id).toBe('i-upd2')
+    expect(update).toHaveBeenCalled()
   })
 })

@@ -15,14 +15,20 @@ export class InviteController {
       const { id } = req.params;
       const { email, role } = req.body;
 
-      const invite = await InviteService.createInvite(
+      const { invite, alreadySent, wasUpdated } = await InviteService.createInvite(
         id,
         req.user.userId,
         email,
         role || Role.MEMBER
       );
 
-      res.status(201).json(ResponseUtils.success({ invite }));
+      if (alreadySent) {
+        res.status(200).json(ResponseUtils.success({ invite }, 'Invite already sent'));
+      } else if (wasUpdated) {
+        res.status(201).json(ResponseUtils.success({ invite }, 'Invite updated, expires in 7 days'));
+      } else {
+        res.status(201).json(ResponseUtils.success({ invite }, 'Invite expires in 7 days'));
+      }
     } catch (error) {
       res.status(400).json(ResponseUtils.error(error instanceof Error ? error.message : 'Falha ao criar convite'));
     }
@@ -68,6 +74,16 @@ export class InviteController {
     }
   }
 
+  static async declineInvite(req: Request, res: Response): Promise<void> {
+    try {
+      const { token } = req.params;
+      const invite = await InviteService.declineInvite(token);
+      res.json(ResponseUtils.success({ invite }, 'Convite recusado com sucesso'));
+    } catch (error) {
+      res.status(400).json(ResponseUtils.error(error instanceof Error ? error.message : 'Falha ao recusar convite'));
+    }
+  }
+
   static async getCompanyInvites(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       if (!req.user) {
@@ -81,6 +97,20 @@ export class InviteController {
       res.json(ResponseUtils.success({ invites }));
     } catch (error) {
       res.status(400).json(ResponseUtils.error(error instanceof Error ? error.message : 'Falha ao obter convites'));
+    }
+  }
+
+  static async getMyInvites(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      if (!req.user) {
+        res.status(401).json(ResponseUtils.error('Usuário não autenticado'));
+        return;
+      }
+
+      const invites = await InviteService.getUserInvites(req.user.email);
+      res.json(ResponseUtils.success({ invites }));
+    } catch (error) {
+      res.status(400).json(ResponseUtils.error(error instanceof Error ? error.message : 'Falha ao obter convites do usuário'));
     }
   }
 }

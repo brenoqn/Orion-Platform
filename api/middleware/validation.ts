@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { ResponseUtils } from '../utils/response';
+import { isValidCNPJ, sanitizeCNPJ } from '../utils/cnpj';
 
 export class ValidationMiddleware {
   static validateSignup(req: Request, res: Response, next: NextFunction): void {
@@ -47,11 +48,22 @@ export class ValidationMiddleware {
   }
 
   static validateCompanyCreation(req: Request, res: Response, next: NextFunction): void {
-    const { name } = req.body;
+    const { name, cnpj } = req.body;
     const errors: string[] = [];
 
     if (!name || typeof name !== 'string' || name.trim().length < 2) {
       errors.push('Nome da empresa deve ter no mínimo 2 caracteres');
+    }
+
+    const normalizedCnpj = typeof cnpj === 'string' ? sanitizeCNPJ(cnpj) : '';
+    if (!normalizedCnpj) {
+      errors.push('CNPJ é obrigatório');
+    } else if (!isValidCNPJ(normalizedCnpj)) {
+      errors.push('CNPJ inválido');
+    }
+
+    if (normalizedCnpj) {
+      (req as any).normalizedCnpj = normalizedCnpj;
     }
 
     if (errors.length > 0) {

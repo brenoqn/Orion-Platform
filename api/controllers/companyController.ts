@@ -5,7 +5,7 @@ import { AuthenticatedRequest } from '../middleware/auth';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
-import { UPLOAD_CONFIG } from '../config';
+import { UPLOAD_CONFIG, PAGINATION_CONFIG } from '../config';
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
@@ -46,9 +46,10 @@ export class CompanyController {
       }
 
       const { name } = req.body;
+      const cnpj: string | undefined = (req as any).normalizedCnpj;
       const logo = req.file ? `/uploads/logos/${req.file.filename}` : undefined;
 
-      const company = await CompanyService.createCompany(name, req.user.userId, logo);
+      const company = await CompanyService.createCompany(name, cnpj!, req.user.userId, logo);
       res.status(201).json(ResponseUtils.success({ company }));
     } catch (error) {
       res.status(400).json(ResponseUtils.error(error instanceof Error ? error.message : 'Falha ao criar empresa'));
@@ -62,12 +63,27 @@ export class CompanyController {
         return;
       }
 
-      const page = parseInt(req.query.page as string) || 1;
-      const limit = parseInt(req.query.limit as string) || 10;
+      const rawPage = req.query.page as string | undefined;
+      const rawLimit = req.query.limit as string | undefined;
+      let page = rawPage ? parseInt(rawPage, 10) : 1;
+      let limit = rawLimit ? parseInt(rawLimit, 10) : PAGINATION_CONFIG.DEFAULT_LIMIT;
+
+      if (!Number.isFinite(page) || page < 1 || !Number.isFinite(limit) || limit < 1) {
+        res.status(400).json(ResponseUtils.error('Parâmetros inválidos'));
+        return;
+      }
+
+      if (limit > PAGINATION_CONFIG.MAX_LIMIT) {
+        limit = PAGINATION_CONFIG.MAX_LIMIT;
+      }
 
       const { companies, total } = await CompanyService.getUserCompanies(req.user.userId, page, limit);
       
       res.json(ResponseUtils.paginated(companies, total, page, limit));
+      try {
+        const sample = companies.slice(0, 2).map(c => ({ id: (c as any).id, userRole: (c as any).userRole }));
+        console.log('[getCompanies]', { total, page, limit, sample });
+      } catch {}
     } catch (error) {
       res.status(400).json(ResponseUtils.error(error instanceof Error ? error.message : 'Falha ao obter empresas'));
     }
@@ -81,9 +97,9 @@ export class CompanyController {
       }
 
       const { id } = req.params;
-      const company = await CompanyService.getCompanyWithMembers(id, req.user.userId);
+      const { company, pendingInvites } = await CompanyService.getCompanyWithMembers(id, req.user.userId);
       
-      res.json(ResponseUtils.success({ company }));
+      res.json(ResponseUtils.success({ company, pendingInvites }));
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to get company';
       if (message === 'Access denied') {
@@ -136,6 +152,65 @@ export class CompanyController {
     }
   }
 
+  static async updateMemberRole(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      if (!req.user) {
+        res.status(401).json(ResponseUtils.error('Usuário não autenticado'));
+        return;
+      }
+
+      const { id: companyId, memberId } = req.params as any;
+      const { role } = req.body as { role: 'OWNER' | 'ADMIN' | 'MEMBER' };
+
+      await CompanyService.updateMemberRole(companyId, memberId, req.user.userId, role as any);
+      res.json(ResponseUtils.success({}));
+    } catch (error) {
+      res.status(400).json(ResponseUtils.error(error instanceof Error ? error.message : 'Falha ao alterar papel'));
+    }
+  }
+
+  static async transferOwnership(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      if (!req.user) {
+        res.status(401).json(ResponseUtils.error('Usuário não autenticado'));
+        return;
+      }
+
+      const { id: companyId } = req.params as any;
+      const { newOwnerId } = req.body as { newOwnerId: string };
+
+      await CompanyService.transferOwnership(companyId, newOwnerId, req.user.userId);
+      res.json(ResponseUtils.success({}));
+    } catch (error) {
+      res.status(400).json(ResponseUtils.error(error instanceof Error ? error.message : 'Falha ao transferir propriedade'));
+    }
+  }
+
+  static async deleteCompany(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      if (!req.user) {
+        res.status(401).json(ResponseUtils.error('Usuário não autenticado'));
+        return;
+      }
+
+      const { id } = req.params;
+      await CompanyService.deleteCompany(id, req.user.userId);
+
+      res.status(204).send();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Falha ao apagar empresa';
+      if (message === 'Company not found') {
+        res.status(404).json(ResponseUtils.error(message));
+        return;
+      }
+      if (message === 'Only company owners can perform this action') {
+        res.status(403).json(ResponseUtils.error(message));
+        return;
+      }
+      res.status(400).json(ResponseUtils.error(message));
+    }
+  }
+
   static async removeMember(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       if (!req.user) {
@@ -161,6 +236,32 @@ export class CompanyController {
       }
       if (message === 'Member not found in this company') {
         res.status(404).json(ResponseUtils.error(message));
+        return;
+      }
+      res.status(400).json(ResponseUtils.error(message));
+    }
+  }
+
+  static async updateLogo(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      if (!req.user) {
+        res.status(401).json(ResponseUtils.error('Usuário não autenticado'));
+        return;
+      }
+
+      const { id } = req.params;
+      if (!req.file) {
+        res.status(400).json(ResponseUtils.error('Arquivo de logo é obrigatório'));
+        return;
+      }
+
+      const logo = `/uploads/logos/${req.file.filename}`;
+      const company = await CompanyService.updateCompanyLogo(id, logo, req.user.userId);
+      res.json(ResponseUtils.success({ company }));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Falha ao atualizar logo';
+      if (message === 'Only company owners and admins can update logo') {
+        res.status(403).json(ResponseUtils.error(message));
         return;
       }
       res.status(400).json(ResponseUtils.error(message));

@@ -15,8 +15,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } else {
           setUser(null);
         }
-      } catch (error) {
-        console.error('Falha na verificação de autenticação:', error);
+      } catch (error: any) {
+        const status = error?.response?.status;
+        if (status !== 401) {
+          console.error('Falha na verificação de autenticação:', error);
+        }
         setUser(null);
       } finally {
         setLoading(false);

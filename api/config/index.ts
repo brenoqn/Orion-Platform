@@ -6,9 +6,12 @@ export const JWT_CONFIG = {
 };
 
 export const CORS_CONFIG = {
-  origin: process.env.NODE_ENV === 'production' 
-    ? ['https://yourdomain.com'] 
-    : ['http://localhost:5173'],
+  origin:
+    process.env.NODE_ENV === 'production'
+      ? ['https://yourdomain.com']
+      : (process.env.CLIENT_URL
+          ? [process.env.CLIENT_URL]
+          : ['http://localhost:5173', 'http://localhost:5174', 'http://localhost:5175']),
   credentials: true
 };
 
@@ -30,4 +33,9 @@ export const UPLOAD_CONFIG = {
   MAX_FILE_SIZE: 5 * 1024 * 1024, // 5MB
   ALLOWED_MIME_TYPES: ['image/jpeg', 'image/png', 'image/gif', 'image/webp'],
   UPLOAD_DIR: 'uploads'
+};
+
+export const PAGINATION_CONFIG = {
+  DEFAULT_LIMIT: parseInt(process.env.DEFAULT_PAGE_LIMIT || '10'),
+  MAX_LIMIT: parseInt(process.env.MAX_PAGE_LIMIT || '50')
 };

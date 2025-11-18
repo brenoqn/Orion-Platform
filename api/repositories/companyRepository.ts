@@ -4,6 +4,7 @@ import { prisma } from '../config/database';
 export class CompanyRepository {
   static async create(companyData: {
     name: string;
+    cnpj: string;
     logo?: string;
   }, ownerId: string): Promise<Company> {
     return prisma.company.create({
@@ -22,6 +23,12 @@ export class CompanyRepository {
   static async findById(id: string): Promise<Company | null> {
     return prisma.company.findUnique({
       where: { id }
+    });
+  }
+
+  static async findByCnpj(cnpj: string): Promise<Company | null> {
+    return prisma.company.findUnique({
+      where: { cnpj }
     });
   }
 

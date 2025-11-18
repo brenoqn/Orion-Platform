@@ -74,6 +74,15 @@ class ApiClient {
     return response.data;
   }
 
+  async updateCompanyLogo(id: string, data: FormData): Promise<ApiResponse> {
+    const response = await this.client.patch(`/companies/${id}/logo`, data, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    return response.data;
+  }
+
   async getCompanies(page = 1, limit = 10): Promise<ApiResponse> {
     const response = await this.client.get(`/companies?page=${page}&limit=${limit}`);
     return response.data;
@@ -89,6 +98,16 @@ class ApiClient {
     return response.data;
   }
 
+  async updateCompanyLogo(id: string, data: FormData | File): Promise<ApiResponse> {
+    const form = data instanceof FormData ? data : (() => { const f = new FormData(); f.append('logo', data); return f; })();
+    const response = await this.client.patch(`/companies/${id}/logo`, form, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    return response.data;
+  }
+
   async createInvite(companyId: string, data: { email: string; role?: string }): Promise<ApiResponse> {
     const response = await this.client.post(`/invites/company/${companyId}/invite`, data);
     return response.data;
@@ -99,13 +118,38 @@ class ApiClient {
     return response.data;
   }
 
+  async declineInvite(token: string): Promise<ApiResponse> {
+    const response = await this.client.post(`/invites/decline-invite/${token}`);
+    return response.data;
+  }
+
   async getCompanyInvites(companyId: string): Promise<ApiResponse> {
     const response = await this.client.get(`/invites/company/${companyId}/invites`);
     return response.data;
   }
 
+  async getMyInvites(): Promise<ApiResponse> {
+    const response = await this.client.get('/invites/my');
+    return response.data;
+  }
+
   async removeMember(companyId: string, memberId: string): Promise<ApiResponse> {
     const response = await this.client.delete(`/companies/${companyId}/members/${memberId}`);
+    return response.data;
+  }
+
+  async updateMemberRole(companyId: string, memberId: string, role: string): Promise<ApiResponse> {
+    const response = await this.client.patch(`/companies/${companyId}/members/${memberId}/role`, { role });
+    return response.data;
+  }
+
+  async transferOwnership(companyId: string, newOwnerId: string): Promise<ApiResponse> {
+    const response = await this.client.post(`/companies/${companyId}/transfer-ownership`, { newOwnerId });
+    return response.data;
+  }
+
+  async deleteCompany(companyId: string): Promise<ApiResponse> {
+    const response = await this.client.delete(`/companies/${companyId}`);
     return response.data;
   }
 }

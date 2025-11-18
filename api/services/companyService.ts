@@ -7,9 +7,14 @@ import { ResponseUtils, ErrorUtils } from '../utils/response';
 import { AuthUtils } from '../utils/auth';
 
 export class CompanyService {
-  static async createCompany(name: string, ownerId: string, logo?: string): Promise<Company> {
+  static async createCompany(name: string, cnpj: string, ownerId: string, logo?: string): Promise<Company> {
     try {
-      return await CompanyRepository.create({ name, logo }, ownerId);
+      const existing = await CompanyRepository.findByCnpj(cnpj);
+      if (existing) {
+        throw new Error('Company with this CNPJ already exists');
+      }
+
+      return await CompanyRepository.create({ name, cnpj, logo }, ownerId);
     } catch (error) {
       throw new Error(ErrorUtils.handle(error));
     }
@@ -37,7 +42,9 @@ export class CompanyService {
         throw new Error('Company not found');
       }
 
-      return company;
+      const invites = await InviteRepository.getCompanyInvites(companyId);
+      const pendingInvites = invites.filter((i: any) => i.status === 'PENDING');
+      return { company, pendingInvites };
     } catch (error) {
       throw new Error(ErrorUtils.handle(error));
     }
@@ -97,8 +104,84 @@ export class CompanyService {
       }
 
       await MembershipRepository.delete(memberId, companyId);
-      
-      await UserRepository.clearActiveCompany(memberId);
+
+      const user = await UserRepository.findById(memberId);
+      if (user?.activeCompanyId === companyId) {
+        await UserRepository.clearActiveCompany(memberId);
+      }
+    } catch (error) {
+      throw new Error(ErrorUtils.handle(error));
+    }
+  }
+
+  static async updateMemberRole(companyId: string, targetUserId: string, requesterId: string, role: Role): Promise<void> {
+    try {
+      const requesterRole = await MembershipRepository.getUserRole(requesterId, companyId);
+      const targetRole = await MembershipRepository.getUserRole(targetUserId, companyId);
+
+      if (!requesterRole) throw new Error('Requester is not a member of this company');
+      if (!targetRole) throw new Error('Member not found in this company');
+
+      if (role === Role.OWNER) {
+        throw new Error('Use ownership transfer endpoint');
+      }
+
+      if (requesterRole === Role.ADMIN) {
+        if (targetRole === Role.ADMIN && role !== Role.ADMIN) {
+          throw new Error('Admins cannot demote other admins');
+        }
+        if (![Role.MEMBER, Role.ADMIN].includes(role)) {
+          throw new Error('Invalid role change');
+        }
+      }
+
+      if (requesterRole === Role.OWNER) {
+        if (targetRole === Role.OWNER) {
+          throw new Error('Use ownership transfer endpoint');
+        }
+      }
+
+      await MembershipRepository.updateRole(targetUserId, companyId, role);
+    } catch (error) {
+      throw new Error(ErrorUtils.handle(error));
+    }
+  }
+
+  static async transferOwnership(companyId: string, newOwnerId: string, requesterId: string): Promise<void> {
+    try {
+      const requesterRole = await MembershipRepository.getUserRole(requesterId, companyId);
+      if (requesterRole !== Role.OWNER) {
+        throw new Error('Only owners can transfer ownership');
+      }
+
+      const targetRole = await MembershipRepository.getUserRole(newOwnerId, companyId);
+      if (!targetRole) throw new Error('Member not found in this company');
+
+      // Demote current owner to ADMIN and promote target to OWNER
+      await MembershipRepository.updateRole(requesterId, companyId, Role.ADMIN);
+      await MembershipRepository.updateRole(newOwnerId, companyId, Role.OWNER);
+    } catch (error) {
+      throw new Error(ErrorUtils.handle(error));
+    }
+  }
+
+  static async deleteCompany(companyId: string, requesterId: string): Promise<void> {
+    try {
+      const requesterRole = await MembershipRepository.getUserRole(requesterId, companyId);
+      if (requesterRole !== Role.OWNER) {
+        throw new Error('Only company owners can perform this action');
+      }
+
+      const company = await CompanyRepository.findById(companyId);
+      if (!company) {
+        throw new Error('Company not found');
+      }
+
+      // Limpa activeCompanyId de todos usuários que estavam com essa empresa ativa
+      const { UserRepository } = await import('../repositories/userRepository');
+      await UserRepository.clearActiveCompanyByCompanyId(companyId);
+
+      await CompanyRepository.delete(companyId);
     } catch (error) {
       throw new Error(ErrorUtils.handle(error));
     }

@@ -11,6 +11,7 @@ export interface User {
 export interface Company {
   id: string;
   name: string;
+  cnpj?: string;
   logo?: string;
   createdAt: string;
   updatedAt: string;
@@ -45,11 +46,13 @@ export interface Invite {
   token: string;
   companyId: string;
   senderId: string;
+  role: Role;
   status: InviteStatus;
   expiresAt: string;
   createdAt: string;
   updatedAt: string;
   sender?: User;
+  company?: Company;
 }
 
 export interface AuthUser extends User {
@@ -85,6 +88,7 @@ export interface LoginData {
 
 export interface CreateCompanyData {
   name: string;
+  cnpj: string;
   logo?: File;
 }
 

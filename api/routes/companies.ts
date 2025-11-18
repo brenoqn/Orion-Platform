@@ -21,9 +21,32 @@ companyRouter.get('/:id', CompanyController.getCompany);
 
 companyRouter.post('/:id/select', CompanyController.selectCompany);
 
+companyRouter.patch('/:id/logo',
+  AuthorizationMiddleware.requireRole([Role.OWNER, Role.ADMIN]),
+  CompanyController.uploadLogo,
+  CompanyController.updateLogo
+);
+
 companyRouter.delete('/:id/members/:memberId',
   AuthorizationMiddleware.requireRole([Role.OWNER, Role.ADMIN]),
   CompanyController.removeMember
+);
+
+companyRouter.patch('/:id/members/:memberId/role',
+  AuthorizationMiddleware.requireRole([Role.OWNER, Role.ADMIN]),
+  CompanyController.updateMemberRole
+);
+
+companyRouter.post('/:id/transfer-ownership',
+  AuthorizationMiddleware.requireCompanyOwnership(),
+  CompanyController.transferOwnership
+);
+
+// removed duplicate logo route
+
+companyRouter.delete('/:id',
+  AuthorizationMiddleware.requireCompanyOwnership(),
+  CompanyController.deleteCompany
 );
 
 export default companyRouter;

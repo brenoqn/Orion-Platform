@@ -6,6 +6,7 @@ import { Login } from './pages/Login';
 import { Signup } from './pages/Signup';
 import { Dashboard } from './pages/Dashboard';
 import { CompanyDetail } from './pages/CompanyDetail';
+import { Inbox } from './pages/Inbox';
 import { useAuthStore } from './stores/authStore';
 
 function App() {
@@ -31,11 +32,12 @@ function App() {
             path="/*"
             element={
               <ProtectedRoute>
-                <div className="min-h-screen bg-gray-50">
+                <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
                   <Header />
                   <Routes>
                     <Route path="/dashboard" element={<Dashboard />} />
                     <Route path="/company/:id" element={<CompanyDetail />} />
+                    <Route path="/inbox" element={<Inbox />} />
                     <Route path="/" element={<Navigate to="/dashboard" replace />} />
                   </Routes>
                 </div>

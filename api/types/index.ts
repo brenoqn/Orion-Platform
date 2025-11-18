@@ -43,6 +43,7 @@ export interface Invite {
   token: string;
   companyId: string;
   senderId: string;
+  role: Role;
   status: InviteStatus;
   expiresAt: Date;
   createdAt: Date;

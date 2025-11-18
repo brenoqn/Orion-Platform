@@ -45,6 +45,13 @@ export class UserRepository {
     });
   }
 
+  static async clearActiveCompanyByCompanyId(companyId: string): Promise<void> {
+    await prisma.user.updateMany({
+      where: { activeCompanyId: companyId },
+      data: { activeCompanyId: null }
+    });
+  }
+
   static async isMemberOfCompany(userId: string, companyId: string): Promise<boolean> {
     const membership = await prisma.membership.findUnique({
       where: {
@@ -63,38 +70,22 @@ export class UserRepository {
     
     const [companies, total] = await Promise.all([
       prisma.company.findMany({
-        where: {
-          memberships: {
-            some: {
-              userId
-            }
-          }
-        },
         include: {
           memberships: {
-            where: { userId },
-            select: { role: true }
+            select: { userId: true, role: true }
           }
         },
         skip,
         take: limit,
         orderBy: { createdAt: 'desc' }
       }),
-      prisma.company.count({
-        where: {
-          memberships: {
-            some: {
-              userId
-            }
-          }
-        }
-      })
+      prisma.company.count()
     ]);
 
     return {
       companies: companies.map(company => ({
         ...company,
-        userRole: company.memberships[0]?.role || null
+        userRole: company.memberships.find(m => (m as any).userId === userId)?.role || null
       })),
       total
     };

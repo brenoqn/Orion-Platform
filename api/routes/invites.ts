@@ -16,10 +16,13 @@ inviteRouter.post('/company/:id/invite',
 );
 
 inviteRouter.post('/accept-invite/:token', InviteController.acceptInvite);
+inviteRouter.post('/decline-invite/:token', InviteController.declineInvite);
 
 inviteRouter.get('/company/:id/invites',
   AuthorizationMiddleware.requireRole([Role.OWNER, Role.ADMIN]),
   InviteController.getCompanyInvites
 );
+
+inviteRouter.get('/my', InviteController.getMyInvites);
 
 export default inviteRouter;

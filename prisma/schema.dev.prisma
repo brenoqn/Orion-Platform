@@ -28,6 +28,7 @@ model User {
 model Company {
   id          String         @id @default(uuid())
   name        String
+  cnpj        String?        @unique
   logo        String?
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
@@ -59,6 +60,7 @@ model Invite {
   token     String   @unique
   companyId String
   senderId  String
+  role      String   @default("MEMBER") // OWNER, ADMIN, MEMBER
   status    String   @default("PENDING") // PENDING, ACCEPTED, EXPIRED
   expiresAt DateTime
   createdAt DateTime @default(now())

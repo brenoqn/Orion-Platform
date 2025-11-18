@@ -7,11 +7,13 @@ import { toast } from 'sonner';
 import { Company } from '../types';
 
 export function Dashboard() {
-  const { user } = useAuthStore();
+  const { user, setUser } = useAuthStore();
   const { companies, setCompanies, setSelectedCompany } = useCompanyStore();
   const [isLoading, setIsLoading] = useState(true);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [newCompanyName, setNewCompanyName] = useState('');
+  const [newCompanyCnpj, setNewCompanyCnpj] = useState('');
+  const [newCompanyLogo, setNewCompanyLogo] = useState<File | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(6);
@@ -38,18 +40,23 @@ export function Dashboard() {
 
   const handleCreateCompany = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newCompanyName.trim()) return;
+    if (!newCompanyName.trim() || !newCompanyCnpj.trim()) return;
 
     setIsCreating(true);
     try {
       const formData = new FormData();
       formData.append('name', newCompanyName);
+      formData.append('cnpj', newCompanyCnpj);
+      if (newCompanyLogo) {
+        formData.append('logo', newCompanyLogo);
+      }
 
       const response = await apiClient.createCompany(formData);
       if (response.success && response.data?.company) {
         const newCompany = response.data.company;
         setCompanies([newCompany, ...companies]);
         setNewCompanyName('');
+        setNewCompanyCnpj('');
         setShowCreateForm(false);
         toast.success('Empresa criada com sucesso!');
       } else {
@@ -67,6 +74,7 @@ export function Dashboard() {
       const response = await apiClient.selectCompany(company.id);
       if (response.success && response.data?.user) {
         setSelectedCompany(company);
+        setUser(response.data.user);
         toast.success(`Alternado para ${company.name}`);
       }
     } catch (error) {
@@ -89,12 +97,12 @@ export function Dashboard() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900">Bem-vindo(a), {user?.name}!</h1>
-        <p className="mt-2 text-gray-600">Gerencie suas empresas e colabore com sua equipe.</p>
+        <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">Bem-vindo(a), {user?.name}!</h1>
+        <p className="mt-2 text-gray-600 dark:text-gray-300">Gerencie suas empresas e colabore com sua equipe.</p>
       </div>
 
       <div className="mb-6 flex justify-between items-center">
-        <h2 className="text-xl font-semibold text-gray-900">Suas empresas</h2>
+        <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">Suas empresas</h2>
         <button
           onClick={() => setShowCreateForm(true)}
           className="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
@@ -104,11 +112,11 @@ export function Dashboard() {
       </div>
 
       {showCreateForm && (
-        <div className="mb-6 bg-white p-6 rounded-lg shadow">
-          <h3 className="text-lg font-medium text-gray-900 mb-4">Criar nova empresa</h3>
+        <div className="mb-6 bg-white dark:bg-gray-800 p-6 rounded-lg shadow">
+          <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100 mb-4">Criar nova empresa</h3>
           <form onSubmit={handleCreateCompany} className="space-y-4">
             <div>
-              <label htmlFor="companyName" className="block text-sm font-medium text-gray-700">
+              <label htmlFor="companyName" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                 Nome da empresa
               </label>
               <input
@@ -116,10 +124,42 @@ export function Dashboard() {
                 id="companyName"
                 value={newCompanyName}
                 onChange={(e) => setNewCompanyName(e.target.value)}
-                className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+                className="mt-1 block w-full border border-gray-300 dark:border-gray-700 rounded-md shadow-sm py-2 px-3 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
                 placeholder="Digite o nome da empresa"
                 required
               />
+            </div>
+            <div>
+              <label htmlFor="companyCnpj" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                CNPJ
+              </label>
+              <input
+                type="text"
+                id="companyCnpj"
+                value={newCompanyCnpj}
+                onChange={(e) => setNewCompanyCnpj(e.target.value)}
+                className="mt-1 block w-full border border-gray-300 dark:border-gray-700 rounded-md shadow-sm py-2 px-3 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+                placeholder="Somente números"
+                inputMode="numeric"
+                pattern="\d{14}"
+                title="Digite 14 números"
+                required
+              />
+            </div>
+            <div>
+              <label htmlFor="companyLogo" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                Logotipo (JPEG, PNG, GIF, WebP)
+              </label>
+              <input
+                type="file"
+                id="companyLogo"
+                accept="image/*"
+                onChange={(e) => setNewCompanyLogo(e.target.files?.[0] || null)}
+                className="mt-1 block w-full text-sm text-gray-900 dark:text-gray-100 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-gray-100 dark:file:bg-gray-800 file:text-gray-700 dark:file:text-gray-200 hover:file:bg-gray-200 dark:hover:file:bg-gray-700"
+              />
+              {newCompanyLogo && (
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{newCompanyLogo.name}</p>
+              )}
             </div>
             <div className="flex space-x-3">
               <button
@@ -134,8 +174,9 @@ export function Dashboard() {
                 onClick={() => {
                   setShowCreateForm(false);
                   setNewCompanyName('');
+                  setNewCompanyLogo(null);
                 }}
-                className="bg-gray-300 text-gray-700 px-4 py-2 rounded-md hover:bg-gray-400 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500"
+                className="bg-gray-300 dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-4 py-2 rounded-md hover:bg-gray-400 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500 dark:focus:ring-gray-600"
               >
                 Cancelar
               </button>
@@ -146,10 +187,10 @@ export function Dashboard() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {companies.map((company) => (
-          <div key={company.id} className="bg-white overflow-hidden shadow rounded-lg">
+          <div key={company.id} className="bg-white dark:bg-gray-800 overflow-hidden shadow rounded-lg hover:shadow-md transition-shadow">
             <div className="p-6">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-medium text-gray-900">{company.name}</h3>
+                <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100">{company.name}</h3>
                 {company.userRole && (
                   <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
                     {company.userRole}
@@ -178,7 +219,7 @@ export function Dashboard() {
                 </button>
                 <button
                   onClick={() => handleViewCompany(company.id)}
-                  className="px-3 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500"
+                  className="px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 bg-gray-100 dark:bg-gray-800 rounded-md hover:bg-gray-200 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500 dark:focus:ring-gray-600"
                 >
                   Ver
                 </button>
@@ -190,14 +231,14 @@ export function Dashboard() {
 
       <div className="mt-6 flex items-center justify-between">
         <div className="flex items-center space-x-2">
-          <label className="text-sm text-gray-600">Itens por página</label>
+          <label className="text-sm text-gray-600 dark:text-gray-300">Itens por página</label>
           <select
             value={limit}
             onChange={(e) => {
               setPage(1);
               setLimit(parseInt(e.target.value));
             }}
-            className="border border-gray-300 rounded-md px-2 py-1 text-sm"
+            className="border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 rounded-md px-2 py-1 text-sm"
           >
             <option value={6}>6</option>
             <option value={9}>9</option>
@@ -208,15 +249,15 @@ export function Dashboard() {
           <button
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={page <= 1}
-            className="px-3 py-2 text-sm rounded-md bg-gray-100 text-gray-700 disabled:opacity-50"
+            className="px-3 py-2 text-sm rounded-md bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 disabled:opacity-50"
           >
             Anterior
           </button>
-          <span className="text-sm text-gray-600">Página {page} de {totalPages}</span>
+          <span className="text-sm text-gray-600 dark:text-gray-300">Página {page} de {totalPages}</span>
           <button
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             disabled={page >= totalPages}
-            className="px-3 py-2 text-sm rounded-md bg-gray-100 text-gray-700 disabled:opacity-50"
+            className="px-3 py-2 text-sm rounded-md bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 disabled:opacity-50"
           >
             Próxima
           </button>
@@ -225,7 +266,7 @@ export function Dashboard() {
 
       {companies.length === 0 && (
         <div className="text-center py-12">
-          <p className="text-gray-500 mb-4">Você ainda não tem empresas.</p>
+          <p className="text-gray-500 dark:text-gray-400 mb-4">Você ainda não tem empresas.</p>
           <button
             onClick={() => setShowCreateForm(true)}
             className="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"

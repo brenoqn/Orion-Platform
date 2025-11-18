@@ -104,6 +104,8 @@ export class LocaleUtils {
     'Failed to get company': 'Falha ao obter empresa',
     'Failed to select company': 'Falha ao selecionar empresa',
     'Failed to create invite': 'Falha ao criar convite',
+    'Invite already sent': 'Convite já enviado',
+    'Invite expires in 7 days': 'Convite expira em 7 dias',
     'Invite accepted successfully': 'Convite aceito com sucesso',
     'Member removed successfully': 'Membro removido com sucesso',
     'Validation failed': 'Falha na validação',

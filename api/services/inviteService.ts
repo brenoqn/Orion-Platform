@@ -12,7 +12,7 @@ export class InviteService {
     senderId: string,
     email: string,
     role: Role = Role.MEMBER
-  ): Promise<Invite> {
+  ): Promise<{ invite: Invite; alreadySent: boolean; wasUpdated?: boolean }> {
     try {
       const senderRole = await MembershipRepository.getUserRole(senderId, companyId);
       
@@ -40,21 +40,63 @@ export class InviteService {
         }
       }
 
-      const existingInvite = await InviteRepository.findByEmailAndCompany(email, companyId);
-      if (existingInvite) {
-        await InviteRepository.revokePendingInvites(email, companyId);
+      // Busca robusta independente de status e de chave composta
+      const anyInvite = await InviteRepository.findAnyByEmailAndCompany(email, companyId) 
+        || await InviteRepository.findUniqueByEmailCompany(email, companyId);
+      if (anyInvite) {
+        if (anyInvite.status === InviteStatus.PENDING) {
+          const sameSender = anyInvite.senderId === senderId;
+          const sameRole = anyInvite.role === role;
+          if (sameSender && sameRole) {
+            return { invite: anyInvite, alreadySent: true };
+          }
+          const updatedPending = await InviteRepository.updateInviteByEmailCompany(email, companyId, {
+            token: AuthUtils.generateInviteToken(),
+            senderId,
+            role,
+            status: InviteStatus.PENDING,
+            expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+          });
+          return { invite: updatedPending, alreadySent: false, wasUpdated: true };
+        }
+        const updated = await InviteRepository.updateInviteByEmailCompany(email, companyId, {
+          token: AuthUtils.generateInviteToken(),
+          senderId,
+          role,
+          status: InviteStatus.PENDING,
+          expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+        });
+        return { invite: updated, alreadySent: false, wasUpdated: true };
       }
 
       const token = AuthUtils.generateInviteToken();
-      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
+      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
-      return await InviteRepository.create({
-        email,
-        token,
-        companyId,
-        senderId,
-        expiresAt
-      });
+      try {
+        const invite = await InviteRepository.create({
+          email,
+          token,
+          companyId,
+          senderId,
+          role,
+          expiresAt
+        });
+        return { invite, alreadySent: false };
+      } catch (error: any) {
+        const msg = String(error?.message || '');
+        if (
+          (ErrorUtils.isPrismaError(error) && error.code === 'P2002') ||
+          (error instanceof Error && error.message === 'Invite already sent') ||
+          msg.includes('Unique constraint failed')
+        ) {
+          const existing = await InviteRepository.findAnyByEmailAndCompany(email, companyId)
+            || await InviteRepository.findUniqueByEmailCompany(email, companyId);
+          if (existing) {
+            return { invite: existing, alreadySent: true };
+          }
+        }
+        throw error;
+      }
     } catch (error) {
       throw new Error(ErrorUtils.handle(error));
     }
@@ -100,10 +142,27 @@ export class InviteService {
         return user;
       }
 
-      await MembershipRepository.create(user.id, invite.companyId);
+      await MembershipRepository.create(user.id, invite.companyId, invite.role as Role);
       await InviteRepository.updateStatus(invite.id, InviteStatus.ACCEPTED);
 
       return user;
+    } catch (error) {
+      throw new Error(ErrorUtils.handle(error));
+    }
+  }
+
+  static async declineInvite(token: string) {
+    try {
+      const invite = await InviteRepository.findByToken(token);
+      if (!invite) {
+        throw new Error('Invalid invite token');
+      }
+      if (invite.status === InviteStatus.PENDING) {
+        await InviteRepository.updateStatus(invite.id, InviteStatus.EXPIRED);
+        const updated = await InviteRepository.findByToken(token);
+        return updated as Invite;
+      }
+      return invite;
     } catch (error) {
       throw new Error(ErrorUtils.handle(error));
     }
@@ -122,6 +181,14 @@ export class InviteService {
       }
 
       return await InviteRepository.getCompanyInvites(companyId);
+    } catch (error) {
+      throw new Error(ErrorUtils.handle(error));
+    }
+  }
+
+  static async getUserInvites(email: string) {
+    try {
+      return await InviteRepository.getUserInvites(email);
     } catch (error) {
       throw new Error(ErrorUtils.handle(error));
     }

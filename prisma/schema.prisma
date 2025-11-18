@@ -38,6 +38,7 @@ model User {
 model Company {
   id          String         @id @default(uuid())
   name        String
+  cnpj        String?        @unique
   logo        String?
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
@@ -69,6 +70,7 @@ model Invite {
   token     String       @unique
   companyId String
   senderId  String
+  role      Role         @default(MEMBER)
   status    InviteStatus @default(PENDING)
   expiresAt DateTime
   createdAt DateTime     @default(now())
